@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تحويل الفيديو إلى صور (ZIP)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #1a3e2e 100%);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 30px 16px;
+}
+
+.app {
+  width: 100%;
+  max-width: 680px;
+  background: rgba(255,255,255,0.07);
+  border-radius: 28px;
+  border: 1px solid rgba(255,255,255,0.13);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
+  backdrop-filter: blur(20px);
+  padding: 28px 26px;
+}
+
+.header {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 24px; padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.header-icon {
+  width: 52px; height: 52px;
+  background: linear-gradient(135deg, #2fbf71, #1a8a4a);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+  box-shadow: 0 6px 20px rgba(47,191,113,0.4);
+  flex-shrink: 0;
+}
+.header h1 { font-size: 20px; color: #fff; font-weight: 700; }
+.header p  { font-size: 13px; color: rgba(255,255,255,0.45); margin-top: 3px; }
+
+/* Drop zone */
+.dropzone {
+  border: 2px dashed rgba(255,255,255,0.2);
+  border-radius: 16px;
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 20px;
+  background: rgba(0,0,0,0.15);
+}
+.dropzone:hover, .dropzone.over { border-color: #2fbf71; background: rgba(47,191,113,0.07); }
+.dropzone .dz-icon { font-size: 44px; margin-bottom: 12px; }
+.dropzone p { color: rgba(255,255,255,0.6); font-size: 15px; line-height: 1.7; }
+.dropzone span { color: #2fbf71; font-weight: 700; }
+.dropzone input { display: none; }
+
+/* File list */
+.file-list-section { display: none; }
+
+.sec-title {
+  font-size: 12px; color: rgba(255,255,255,0.4);
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px;
+}
+
+.file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+
+.file-item {
+  background: rgba(0,0,0,0.25);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  transition: background 0.15s;
+}
+.file-item:hover { background: rgba(0,0,0,0.35); }
+
+.fi-icon { font-size: 22px; flex-shrink: 0; }
+.fi-info { flex: 1; min-width: 0; }
+.fi-name { color: #fff; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-meta { color: rgba(255,255,255,0.4); font-size: 12px; margin-top: 2px; }
+
+.fi-status {
+  font-size: 12px; font-weight: 700; min-width: 80px;
+  text-align: center; padding: 4px 10px;
+  border-radius: 20px; flex-shrink: 0;
+}
+.fi-status.waiting  { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.4); }
+.fi-status.working  { background: rgba(240,165,0,0.2);    color: #f0a500; }
+.fi-status.done     { background: rgba(0,176,80,0.2);     color: #00b050; }
+.fi-status.error    { background: rgba(233,69,96,0.2);    color: #e94560; }
+
+.fi-del {
+  background: rgba(233,69,96,0.15); border: none; color: #e94560;
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  font-size: 14px; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s; flex-shrink: 0;
+}
+.fi-del:hover { background: rgba(233,69,96,0.4); }
+
+/* Settings selector */
+.format-section {
+  background: rgba(0,0,0,0.2);
+  border-radius: 14px;
+  padding: 18px 18px 14px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.format-title { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 12px; }
+
+.format-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.format-grid.cols4 { grid-template-columns: repeat(4, 1fr); }
+
+.fmt-btn {
+  border: 1.5px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: 12px 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: rgba(255,255,255,0.04);
+  user-select: none;
+}
+.fmt-btn:hover { border-color: #2fbf71; background: rgba(47,191,113,0.08); }
+.fmt-btn.active {
+  border-color: #2fbf71;
+  background: rgba(47,191,113,0.15);
+  box-shadow: 0 0 0 1px #2fbf71;
+}
+.fmt-btn .fmt-name { font-size: 16px; font-weight: 700; color: #fff; }
+.fmt-btn .fmt-desc { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+.fmt-btn.active .fmt-name { color: #2fbf71; }
+.fmt-btn.active .fmt-desc { color: rgba(47,191,113,0.7); }
+
+/* Quality / rows */
+.quality-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  flex-wrap: wrap;
+}
+.quality-label { font-size: 13px; color: rgba(255,255,255,0.5); min-width: 88px; }
+.q-btn {
+  padding: 6px 14px; border-radius: 20px;
+  border: 1.5px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.6); font-size: 13px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.q-btn:hover { border-color: #f0a500; color: #f0a500; }
+.q-btn.active { border-color: #f0a500; background: rgba(240,165,0,0.15); color: #f0a500; }
+
+/* Convert button */
+.convert-btn {
+  width: 100%; padding: 15px; border: none; border-radius: 14px;
+  background: linear-gradient(135deg, #2fbf71, #1a8a4a);
+  color: #fff; font-size: 17px; font-weight: 700;
+  font-family: inherit; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(47,191,113,0.35);
+  transition: transform 0.1s, filter 0.1s;
+  margin-bottom: 14px;
+}
+.convert-btn:hover  { filter: brightness(1.1); }
+.convert-btn:active { transform: scale(0.98); }
+.convert-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+
+/* Progress overall */
+.overall-progress { display: none; margin-bottom: 14px; }
+.progress-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-bottom: 6px; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #2fbf71, #00aacc); border-radius: 99px; width: 0%; transition: width 0.3s; }
+.progress-label { font-size: 13px; color: rgba(255,255,255,0.5); text-align: center; }
+
+/* Download all */
+.dl-all-btn {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, #00aacc, #0077aa);
+  color: #fff; font-size: 15px; font-weight: 700;
+  font-family: inherit; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0,170,204,0.3);
+  display: none; margin-bottom: 10px;
+  transition: filter 0.1s;
+}
+.dl-all-btn:hover { filter: brightness(1.1); }
+
+/* Limitations note */
+.note {
+  background: rgba(240,165,0,0.08);
+  border: 1px solid rgba(240,165,0,0.2);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.note p { font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.7; }
+.note strong { color: #f0a500; }
+
+.footer-note {
+  font-size: 12px; color: rgba(255,255,255,0.25);
+  text-align: center; margin-top: 8px; line-height: 1.6;
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">🖼️</div>
+    <div>
+      <h1>تحويل الفيديو إلى صور (ZIP)</h1>
+      <p>استخرج إطارات من الفيديو واحصل عليها كملف ZIP جاهز للتنزيل</p>
+    </div>
+  </div>
+
+  <!-- Note -->
+  <div class="note">
+    <p>
+      <strong>⚠️ ملاحظة:</strong> يعمل الاستخراج بالكامل داخل المتصفح.
+      عدد الصور الكبير أو المقاطع الطويلة تحتاج وقت ومعالجة أكبر — يُفضّل تحديد مدة قصيرة أو معدل استخراج منخفض للفيديوهات الطويلة.
+    </p>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+    <div class="dz-icon">📂</div>
+    <p>اسحب ملف الفيديو هنا أو <span>اضغط للاختيار</span><br>
+    <span>MP4 • WEBM • MOV</span></p>
+    <input type="file" id="fileInput" accept="video/*" multiple>
+  </div>
+
+  <!-- File list + settings -->
+  <div class="file-list-section" id="mainSection">
+
+    <div class="sec-title">الملفات المختارة</div>
+    <div class="file-list" id="fileList"></div>
+
+    <!-- Settings -->
+    <div class="format-section">
+      <div class="format-title">🖼️ صيغة الصور:</div>
+      <div class="format-grid">
+        <div class="fmt-btn active" onclick="setImgFmt('jpeg')" id="fmt-jpeg">
+          <div class="fmt-name">JPEG</div>
+          <div class="fmt-desc">حجم أصغر</div>
+        </div>
+        <div class="fmt-btn" onclick="setImgFmt('png')" id="fmt-png">
+          <div class="fmt-name">PNG</div>
+          <div class="fmt-desc">جودة كاملة</div>
+        </div>
+      </div>
+
+      <div class="quality-row" id="jpgQualityRow">
+        <span class="quality-label">جودة JPEG:</span>
+        <button class="q-btn" onclick="setJpgQ(0.5)"  id="jq50">منخفضة</button>
+        <button class="q-btn" onclick="setJpgQ(0.75)" id="jq75">متوسطة</button>
+        <button class="q-btn active" onclick="setJpgQ(0.92)" id="jq92">عالية</button>
+      </div>
+
+      <div class="quality-row">
+        <span class="quality-label">عرض الصورة:</span>
+        <button class="q-btn" onclick="setWidth(240)" id="w240">240px</button>
+        <button class="q-btn active" onclick="setWidth(360)" id="w360">360px</button>
+        <button class="q-btn" onclick="setWidth(480)" id="w480">480px</button>
+        <button class="q-btn" onclick="setWidth(720)" id="w720">720px</button>
+      </div>
+
+      <div class="quality-row">
+        <span class="quality-label">معدّل الاستخراج:</span>
+        <button class="q-btn" onclick="setExtractFps(0.5)" id="ef0.5">كل ثانيتين</button>
+        <button class="q-btn active" onclick="setExtractFps(1)" id="ef1">كل ثانية</button>
+        <button class="q-btn" onclick="setExtractFps(2)" id="ef2">2 بالثانية</button>
+        <button class="q-btn" onclick="setExtractFps(5)" id="ef5">5 بالثانية</button>
+      </div>
+
+      <div class="quality-row">
+        <span class="quality-label">المدة القصوى:</span>
+        <button class="q-btn" onclick="setMaxDur(5)" id="dur5">5 ثوانٍ</button>
+        <button class="q-btn active" onclick="setMaxDur(10)" id="dur10">10 ثوانٍ</button>
+        <button class="q-btn" onclick="setMaxDur(20)" id="dur20">20 ثانية</button>
+        <button class="q-btn" onclick="setMaxDur(0)" id="dur0">كامل المدة</button>
+      </div>
+    </div>
+
+    <!-- Convert -->
+    <button class="convert-btn" id="convertBtn" onclick="convertAll()">📸 استخراج الصور وتنزيلها ZIP</button>
+
+    <!-- Progress -->
+    <div class="overall-progress" id="overallProgress">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">جارٍ الاستخراج...</div>
+    </div>
+
+    <!-- Download all -->
+    <button class="dl-all-btn" id="dlAllBtn" onclick="downloadAll()">⬇️ تنزيل جميع ملفات ZIP</button>
+
+    <div class="footer-note">يعمل بالكامل على جهازك — لا يُرفع أي ملف للإنترنت 🔒</div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+let files = [];        // { file, name, id, status, blob, errorMsg, frameCount }
+let imgFormat = 'jpeg';
+let jpgQuality = 0.92;
+let imgWidth = 360;
+let extractFps = 1;
+let maxDur = 10;        // 0 = full duration
+let idCounter = 0;
+let convertedBlobs = [];
+
+const MEDIA_ERR_MESSAGES = {
+  1: 'تم إلغاء تحميل الفيديو',
+  2: 'خطأ في الشبكة أثناء تحميل الفيديو',
+  3: 'تعذر فك ترميز هذا الفيديو (الصيغة/الترميز غير مدعوم في هذا المتصفح)',
+  4: 'صيغة هذا الفيديو غير مدعومة في المتصفح — جرّب تحويله إلى MP4 (H.264) أولاً'
+};
+
+// ── Drop zone ──
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+document.getElementById('fileInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value=''; });
+
+function addFiles(newFiles) {
+  const vids = newFiles.filter(f => f.type.startsWith('video') || /\.(mp4|webm|mov|mkv|avi)$/i.test(f.name));
+  if (!vids.length) { alert('الرجاء اختيار ملفات فيديو'); return; }
+  vids.forEach(f => {
+    files.push({ file:f, name:f.name, id:++idCounter, status:'waiting', blob:null, errorMsg:null, frameCount:0 });
+  });
+  render();
+}
+
+function setImgFmt(fmt) {
+  imgFormat = fmt;
+  ['jpeg','png'].forEach(f => document.getElementById('fmt-'+f).classList.toggle('active', f===fmt));
+  document.getElementById('jpgQualityRow').style.display = fmt==='jpeg' ? 'flex' : 'none';
+}
+
+function setJpgQ(q) {
+  jpgQuality = q;
+  const ids = { 0.5:'jq50', 0.75:'jq75', 0.92:'jq92' };
+  Object.keys(ids).forEach(k => document.getElementById(ids[k]).classList.toggle('active', Number(k)===q));
+}
+
+function setWidth(w) {
+  imgWidth = w;
+  [240,360,480,720].forEach(v => document.getElementById('w'+v).classList.toggle('active', v===w));
+}
+
+function setExtractFps(v) {
+  extractFps = v;
+  [0.5,1,2,5].forEach(f => document.getElementById('ef'+f).classList.toggle('active', f===v));
+}
+
+function setMaxDur(v) {
+  maxDur = v;
+  [5,10,20,0].forEach(d => document.getElementById('dur'+d).classList.toggle('active', d===v));
+}
+
+function removeFile(id) {
+  files = files.filter(f => f.id !== id);
+  render();
+}
+
+function render() {
+  const listEl = document.getElementById('fileList');
+  const section = document.getElementById('mainSection');
+  section.style.display = files.length ? 'block' : 'none';
+  if (!files.length) { listEl.innerHTML=''; return; }
+
+  listEl.innerHTML = files.map(item => {
+    const statusClass = item.status;
+    const statusText  = {waiting:'انتظار',working:'جارٍ...',done:'✅ تم',error:'❌ خطأ'}[item.status];
+    const metaExtra = item.status==='done' ? ` • ${item.frameCount} صورة` : '';
+    return `<div class="file-item" id="fi-${item.id}">
+      <span class="fi-icon">🎥</span>
+      <div class="fi-info">
+        <div class="fi-name">${item.name}</div>
+        <div class="fi-meta">${fmtSize(item.file.size)}${metaExtra}</div>
+        ${item.errorMsg ? `<div class="fi-meta" style="color:#e94560;margin-top:4px;">${item.errorMsg}</div>` : ''}
+      </div>
+      ${item.blob ? `<button onclick="dlOne(${item.id})" style="background:rgba(0,176,80,0.2);border:none;color:#00b050;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit;">⬇️ تنزيل</button>` : ''}
+      <span class="fi-status ${statusClass}">${statusText}</span>
+      <button class="fi-del" onclick="removeFile(${item.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function fmtSize(b) {
+  return b < 1048576 ? (b/1024).toFixed(0)+' KB' : (b/1048576).toFixed(1)+' MB';
+}
+
+// ── Main convert ──
+async function convertAll() {
+  if (!files.length) return;
+  const btn = document.getElementById('convertBtn');
+  const prog = document.getElementById('overallProgress');
+  const fill = document.getElementById('progressFill');
+  const lbl  = document.getElementById('progressLabel');
+  const dlAll= document.getElementById('dlAllBtn');
+
+  btn.disabled = true;
+  prog.style.display = 'block';
+  dlAll.style.display = 'none';
+  convertedBlobs = [];
+
+  for (let i=0; i<files.length; i++) {
+    const item = files[i];
+    item.status = 'working'; item.blob = null; item.errorMsg = null; render();
+    lbl.textContent = `جارٍ استخراج الصور ${i+1} من ${files.length}: ${item.name}`;
+    fill.style.width = ((i/files.length)*100)+'%';
+    try {
+      const { blob, count } = await convertVideoToZip(item.file, (pct, stage) => {
+        lbl.textContent = `${stage} — ملف ${i+1}/${files.length}: ${Math.round(pct)}%`;
+      });
+      item.blob = blob;
+      item.frameCount = count;
+      item.status = 'done';
+      convertedBlobs.push({ id:item.id, blob, name: baseName(item.name)+'_frames.zip' });
+    } catch(e) {
+      item.status = 'error';
+      item.errorMsg = e && e.message ? e.message : 'خطأ غير معروف';
+      console.error(e);
+    }
+    render();
+  }
+
+  fill.style.width = '100%';
+  lbl.textContent  = 'اكتمل الاستخراج!';
+  btn.disabled = false;
+  if (convertedBlobs.length) dlAll.style.display = 'block';
+}
+
+function baseName(n) { return n.replace(/\.[^.]+$/, ''); }
+
+// ── Core converter: video -> frames (canvas) -> images inside a ZIP ──
+function convertVideoToZip(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    const objectUrl = URL.createObjectURL(file);
+    video.src = objectUrl;
+
+    let settled = false;
+    const fail = (msg) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(msg));
+    };
+
+    const timeoutId = setTimeout(() => fail('انتهت المهلة أثناء تحميل الفيديو — قد يكون الملف تالفاً أو صيغته غير مدعومة'), 20000);
+
+    video.addEventListener('error', () => {
+      const code = video.error && video.error.code;
+      fail(MEDIA_ERR_MESSAGES[code] || 'تعذر تحميل الفيديو');
+    });
+
+    video.addEventListener('loadedmetadata', async () => {
+      try {
+        if (!video.videoWidth || !video.videoHeight) {
+          await new Promise(r => setTimeout(r, 300));
+        }
+        if (!video.videoWidth || !video.videoHeight) {
+          fail('تعذر قراءة أبعاد الفيديو — قد يكون الملف يحتوي على صوت فقط أو تالفاً');
+          return;
+        }
+        if (!isFinite(video.duration) || video.duration <= 0) {
+          fail('تعذر قراءة مدة الفيديو — الملف قد يكون تالفاً');
+          return;
+        }
+
+        clearTimeout(timeoutId);
+        settled = true;
+
+        const duration = maxDur > 0 ? Math.min(video.duration, maxDur) : video.duration;
+        const scale = imgWidth / video.videoWidth;
+        const w = imgWidth;
+        const h = Math.max(2, Math.round(video.videoHeight * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        const interval = 1 / extractFps;
+        const totalFrames = Math.max(1, Math.floor(duration / interval));
+
+        const zip = new JSZip();
+        const folder = zip.folder(baseName(file.name));
+        const ext = imgFormat === 'jpeg' ? 'jpg' : 'png';
+
+        for (let f = 0; f < totalFrames; f++) {
+          const t = Math.min(f * interval, Math.max(0, video.duration - 0.05));
+          await seekTo(video, t);
+          ctx.drawImage(video, 0, 0, w, h);
+          const frameBlob = await canvasToBlob(canvas, imgFormat, jpgQuality);
+          const num = String(f + 1).padStart(4, '0');
+          folder.file(`frame_${num}.${ext}`, frameBlob);
+          onProgress((f / totalFrames) * 70, 'استخراج الإطارات');
+        }
+
+        onProgress(75, 'ضغط الملفات (ZIP)');
+        const zipBlob = await zip.generateAsync({ type: 'blob' }, meta => {
+          onProgress(75 + (meta.percent * 0.25), 'ضغط الملفات (ZIP)');
+        });
+
+        URL.revokeObjectURL(objectUrl);
+        if (!zipBlob || zipBlob.size === 0) {
+          reject(new Error('فشل إنشاء ملف ZIP — الملف الناتج فارغ'));
+          return;
+        }
+        resolve({ blob: zipBlob, count: totalFrames });
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    });
+  });
+}
+
+function canvasToBlob(canvas, format, quality) {
+  return new Promise((resolve, reject) => {
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    canvas.toBlob(b => {
+      if (!b) { reject(new Error('تعذر إنشاء الصورة من الإطار')); return; }
+      resolve(b);
+    }, mime, format === 'jpeg' ? quality : undefined);
+  });
+}
+
+function seekTo(video, time) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      video.removeEventListener('seeked', onSeeked);
+      clearTimeout(t);
+      resolve();
+    };
+    function onSeeked() { finish(); }
+    video.addEventListener('seeked', onSeeked);
+    const t = setTimeout(finish, 2000);
+    video.currentTime = time;
+  });
+}
+
+// ── Download helpers ──
+function dlOne(id) {
+  const item = convertedBlobs.find(b => b.id === id);
+  if (!item) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(item.blob);
+  a.download = item.name;
+  a.click();
+}
+
+function downloadAll() {
+  convertedBlobs.forEach((item, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(item.blob);
+      a.download = item.name;
+      a.click();
+    }, i * 600);
+  });
+}
+</script>
+<style>
+  body{ -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none; }
+  input, textarea, select { -webkit-user-select:text; -moz-user-select:text; user-select:text; }
+</style>
+<script>
+(function(){
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    if (k === "F12") { e.preventDefault(); return false; }
+    if (e.ctrlKey && e.shiftKey && (k === "I" || k === "i" || k === "J" || k === "j" || k === "C" || k === "c")) { e.preventDefault(); return false; }
+    if (e.ctrlKey && (k === "U" || k === "u")) { e.preventDefault(); return false; }
+    if (e.metaKey && e.altKey && (k === "I" || k === "i" || k === "J" || k === "j")) { e.preventDefault(); return false; }
+  });
+  document.addEventListener("selectstart", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("copy", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("dragstart", function(e){ e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
